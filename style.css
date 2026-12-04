@@ -60,8 +60,8 @@ label.check input{width:22px;height:22px;flex:none}
 .soon b{display:block}.soon span{font-size:14px;color:var(--mute)}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
 @media(max-width:420px){.row2{grid-template-columns:minmax(0,1fr)}}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;border:0;background:none;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;border:0;background:none;font-size:12px;font-weight:600;color:var(--mute);cursor:pointer}
 .tabs button[aria-current=page]{color:var(--blue)}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;transition:.25s;max-width:calc(100% - 32px)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -107,3 +107,11 @@ textarea{resize:vertical}
 .dlg{position:fixed;inset:0;z-index:20;background:rgba(15,23,42,.5);display:flex;align-items:flex-end;justify-content:center;padding:16px}
 .dlg-box{background:#fff;border-radius:20px;padding:22px;width:100%;max-width:440px;margin-bottom:env(safe-area-inset-bottom)}
 .dlg-box .btn{margin-top:12px}
+
+/* Étape 3 */
+.st-unpaid{background:#FEF3C7;color:#92400E}.st-overdue{background:#FEE2E2;color:var(--err)}.st-paid{background:#DCFCE7;color:var(--ok)}
+.st-planned{background:#F1F5F9;color:var(--mute)}.st-in_progress{background:var(--blue-l);color:var(--blue-d)}.st-completed{background:#DCFCE7;color:var(--ok)}
+.late{margin:14px 0 0;padding:14px 16px;border-radius:14px;background:#FEE2E2;color:var(--err);font-weight:600}
+.late button{display:block;margin-top:6px;background:none;border:0;padding:0;color:var(--err);text-decoration:underline;font-weight:700;min-height:32px;cursor:pointer}
+.check a{color:var(--blue)}
+.info{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--blue-l);color:var(--blue-d);font-size:14px}
