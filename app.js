@@ -6,7 +6,7 @@ const TRADES = ["Multi-services", "Électricien", "Plombier", "Chauffagiste", "M
   "Carreleur", "Menuisier", "Couvreur", "Charpentier", "Façadier", "Paysagiste", "Serrurier", "Autre"];
 $("co-trade").innerHTML = '<option value="">Choisir…</option>' + TRADES.map((t) => `<option>${t}</option>`).join("");
 
-let user = null, company = null, recovering = false;
+let user = null, company = null, recovering = false, entering = null;
 
 /* ---------- utilitaires ---------- */
 function show(id) {
@@ -98,7 +98,7 @@ $("f-newpass").onsubmit = (e) => {
   busy($("f-newpass").querySelector(".btn"), async () => {
     const { error } = await sb.auth.updateUser({ password });
     if (error) return msg($("auth-msg"), fr(error), "err");
-    recovering = false; toast("Mot de passe modifié");
+    recovering = false; company = null; toast("Mot de passe modifié");
     const { data } = await sb.auth.getSession();
     enter(data.session);
   });
@@ -124,19 +124,24 @@ async function loadCompany() {
 async function enter(session) {
   if (recovering) return;
   if (!session) {
-    user = null; company = null; show("v-auth");
+    user = null; company = null; entering = null; show("v-auth");
     if ($("f-login").classList.contains("hide")) authForm("login");
     return;
   }
+  if (entering === session.user.id) return; // évite deux chargements simultanés
+  if (company && user && user.id === session.user.id) return;
+  entering = session.user.id;
   user = session.user;
   show("boot");
   try {
     await loadCompany();
   } catch (err) {
+    entering = null;
     show("v-auth"); authForm("login");
     msg($("auth-msg"), "Impossible de charger ton espace : " + fr(err), "err");
     return;
   }
+  entering = null;
   show("v-app"); renderAll(); go(location.hash.slice(1) || "home");
 }
 
