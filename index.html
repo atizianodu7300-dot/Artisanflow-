@@ -91,12 +91,88 @@
         <div class="kpi"><span>Clients</span><b id="k-clients">–</b></div>
         <div class="kpi"><span>Chantiers en cours</span><b id="k-projects">–</b></div>
       </div>
+      <div class="quick">
+        <button class="btn" type="button" id="b-home-quote">+ Nouveau devis</button>
+        <button class="btn ghost" type="button" id="b-home-client">+ Nouveau client</button>
+      </div>
       <h2 class="sub">Bientôt dans ton espace</h2>
       <ul class="soon">
         <li><b>Devis avec l'IA</b><span>Décris le chantier, l'IA chiffre les lignes</span></li>
         <li><b>Factures</b><span>Transforme un devis accepté en facture en un geste</span></li>
-        <li><b>Clients et chantiers</b><span>Tout ton carnet au même endroit</span></li>
+        <li><b>Chantiers</b><span>Suivi, photos et dates de chaque chantier</span></li>
       </ul>
+    </section>
+
+    <!-- Clients -->
+    <section id="p-clients" class="page hide">
+      <div class="page-head"><h1>Clients</h1><button class="btn sm" type="button" id="b-new-client">+ Nouveau</button></div>
+      <input id="cl-search" type="search" placeholder="Rechercher un client" aria-label="Rechercher un client">
+      <ul class="list" id="cl-list"></ul>
+    </section>
+
+    <!-- Fiche client -->
+    <section id="p-client" class="page hide">
+      <button class="back" type="button" data-go="clients">‹ Clients</button>
+      <h1 id="cf-title">Nouveau client</h1>
+      <form id="f-client" class="card" novalidate>
+        <label for="cf-name">Nom et prénom *</label><input id="cf-name" autocomplete="off" placeholder="Mme Martin" required>
+        <label for="cf-company">Société (si professionnel)</label><input id="cf-company" autocomplete="off">
+        <div class="row2">
+          <div><label for="cf-phone">Téléphone</label><input id="cf-phone" type="tel" inputmode="tel" autocomplete="off"></div>
+          <div><label for="cf-email">E-mail</label><input id="cf-email" type="email" inputmode="email" autocomplete="off"></div>
+        </div>
+        <label for="cf-address">Adresse</label><input id="cf-address" autocomplete="off" placeholder="12 rue des Lilas, 69003 Lyon">
+        <label for="cf-notes">Notes</label><textarea id="cf-notes" rows="3"></textarea>
+        <button class="btn" type="submit">Enregistrer</button>
+        <button class="btn ghost hide" type="button" id="cf-quote">Faire un devis pour ce client</button>
+        <button class="link danger hide" type="button" id="cf-del">Supprimer ce client</button>
+        <div id="cf-msg" class="msg" role="status"></div>
+      </form>
+    </section>
+
+    <!-- Devis -->
+    <section id="p-quotes" class="page hide">
+      <div class="page-head"><h1>Devis</h1><button class="btn sm" type="button" id="b-new-quote">+ Nouveau</button></div>
+      <div class="chips" id="q-filter" role="group" aria-label="Filtrer les devis">
+        <button type="button" data-f="all" aria-pressed="true">Tous</button>
+        <button type="button" data-f="draft" aria-pressed="false">Brouillons</button>
+        <button type="button" data-f="sent" aria-pressed="false">Envoyés</button>
+        <button type="button" data-f="accepted" aria-pressed="false">Acceptés</button>
+      </div>
+      <ul class="list" id="q-list"></ul>
+    </section>
+
+    <!-- Éditeur de devis -->
+    <section id="p-quote" class="page hide">
+      <button class="back" type="button" data-go="quotes">‹ Devis</button>
+      <div class="page-head"><h1 id="qe-title">Nouveau devis</h1><span class="badge" id="qe-status"></span></div>
+      <form id="f-quote" novalidate>
+        <div class="card">
+          <label for="qe-client">Client</label>
+          <select id="qe-client"></select>
+          <label for="qe-subject">Objet des travaux *</label>
+          <input id="qe-subject" placeholder="Rénovation salle de bain" autocomplete="off">
+        </div>
+        <h2 class="sub">Lignes du devis</h2>
+        <div id="qe-lines"></div>
+        <button class="btn ghost" type="button" id="qe-add">+ Ajouter une ligne</button>
+        <div class="card totals">
+          <div><span>Total HT</span><b id="qe-ht"></b></div>
+          <div id="qe-tva-row"><span>TVA</span><b id="qe-tva"></b></div>
+          <div class="big"><span id="qe-ttc-l">Total TTC</span><b id="qe-ttc"></b></div>
+        </div>
+        <label for="qe-notes">Conditions ou remarques (facultatif)</label>
+        <textarea id="qe-notes" rows="3" placeholder="Acompte de 30 % à la signature"></textarea>
+        <div class="actions">
+          <button class="btn" type="submit" id="qe-save">Enregistrer le brouillon</button>
+          <button class="btn acc hide" type="button" id="qe-issue">Valider et envoyer</button>
+          <button class="btn ghost hide" type="button" id="qe-pdf">Télécharger le PDF</button>
+          <button class="btn ghost hide" type="button" id="qe-accept">Le client a accepté</button>
+          <button class="btn ghost hide" type="button" id="qe-refuse">Le client a refusé</button>
+          <button class="link danger hide" type="button" id="qe-del">Supprimer ce brouillon</button>
+        </div>
+        <div id="qe-msg" class="msg" role="status"></div>
+      </form>
     </section>
 
     <!-- Entreprise -->
@@ -124,15 +200,11 @@
         <button class="btn" type="submit">Enregistrer</button>
         <div id="co-msg" class="msg" role="status"></div>
       </form>
-    </section>
-
-    <!-- Compte -->
-    <section id="p-account" class="page hide">
-      <h1>Mon compte</h1>
+      <h2 class="sub">Mon compte</h2>
       <div class="card">
-        <p class="muted">Connecté avec</p>
-        <p><b id="acc-email"></b></p>
-        <p class="muted" id="acc-plan"></p>
+        <p class="muted" style="margin:0">Connecté avec</p>
+        <p style="margin:4px 0"><b id="acc-email"></b></p>
+        <p class="muted" id="acc-plan" style="margin:0"></p>
         <button class="btn ghost" type="button" id="b-logout2">Se déconnecter</button>
       </div>
     </section>
@@ -141,16 +213,28 @@
   <nav class="tabs" aria-label="Navigation">
     <button type="button" data-go="home" aria-current="page">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+    <button type="button" data-go="quotes">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Devis</button>
+    <button type="button" data-go="clients">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg>Clients</button>
     <button type="button" data-go="company">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V7l8-4 8 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg>Entreprise</button>
-    <button type="button" data-go="account">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Compte</button>
   </nav>
+</div>
+
+<div id="dlg" class="dlg hide" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+  <div class="dlg-box">
+    <h2 id="dlg-t"></h2>
+    <p id="dlg-p" class="muted"></p>
+    <button class="btn" type="button" id="dlg-ok">Confirmer</button>
+    <button class="btn ghost" type="button" id="dlg-no">Annuler</button>
+  </div>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
 </body>

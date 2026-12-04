@@ -153,17 +153,25 @@ async function logout() { await sb.auth.signOut(); location.hash = ""; }
 $("b-logout").onclick = logout; $("b-logout2").onclick = logout;
 
 /* ---------- navigation ---------- */
-const PAGES = ["home", "company", "account"];
+const PAGES = ["home", "quotes", "quote", "clients", "client", "company"];
+const TAB_OF = { quote: "quotes", client: "clients" };
 function go(p) {
   if (!PAGES.includes(p)) p = "home";
+  if (TAB_OF[p] && !openedDetail) p = TAB_OF[p];
+  openedDetail = false;
   for (const x of PAGES) $("p-" + x).classList.toggle("hide", x !== p);
+  const tab = TAB_OF[p] || p;
   document.querySelectorAll(".tabs button").forEach((b) => {
-    if (b.dataset.go === p) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    if (b.dataset.go === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
-  if (location.hash.slice(1) !== p) history.replaceState(null, "", "#" + p);
+  if (location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
   if (p === "home") loadKpis();
+  if (p === "clients") loadClients();
+  if (p === "quotes") loadQuotes();
   scrollTo(0, 0);
 }
+let openedDetail = false;
+function goDetail(p) { openedDetail = true; go(p); }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-go]"); if (b) go(b.dataset.go);
 });
@@ -238,6 +246,364 @@ $("f-company").onsubmit = (e) => {
     if (error) return msg($("co-msg"), fr(error), "err");
     company = data; renderAll(); toast("Fiche entreprise enregistrée");
   });
+};
+
+/* ---------- outils communs ---------- */
+const eur = (n) => (Math.round((+n || 0) * 100) / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+const num = (v) => { const x = parseFloat(String(v).replace(/\s/g, "").replace(",", ".")); return isFinite(x) ? x : 0; };
+const frNum = (n) => String(n).replace(".", ",");
+const dateFr = (d) => d ? new Date(d + (String(d).length === 10 ? "T12:00:00" : "")).toLocaleDateString("fr-FR") : "";
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function ask(title, text, okLabel) {
+  return new Promise((res) => {
+    $("dlg-t").textContent = title; $("dlg-p").textContent = text; $("dlg-ok").textContent = okLabel || "Confirmer";
+    $("dlg").classList.remove("hide"); $("dlg-ok").focus();
+    const done = (v) => { $("dlg").classList.add("hide"); $("dlg-ok").onclick = $("dlg-no").onclick = null; res(v); };
+    $("dlg-ok").onclick = () => done(true); $("dlg-no").onclick = () => done(false);
+  });
+}
+const STATUS = { draft: "Brouillon", sent: "Envoyé", accepted: "Accepté", rejected: "Refusé", cancelled: "Annulé" };
+function badge(node, s) { node.textContent = STATUS[s] || s || ""; node.className = "badge st-" + s; }
+
+/* ---------- clients ---------- */
+let clients = [], curClient = null;
+async function fetchClients() {
+  const { data, error } = await sb.from("clients").select("*").eq("company_id", company.id).order("name");
+  if (error) throw error;
+  clients = data || [];
+}
+async function loadClients() {
+  const ul = $("cl-list"); ul.replaceChildren(el("li", "muted", "Chargement…"));
+  try { await fetchClients(); } catch (e) { ul.replaceChildren(el("li", "msg err", fr(e))); return; }
+  renderClients();
+}
+function renderClients() {
+  const ul = $("cl-list"), s = $("cl-search").value.trim().toLowerCase();
+  const rows = clients.filter((c) => !s || [c.name, c.company_name, c.phone, c.email, c.billing_address]
+    .some((v) => v && v.toLowerCase().includes(s)));
+  ul.replaceChildren();
+  if (!clients.length) { ul.append(el("li", "empty", "Aucun client pour l'instant. Ajoute ton premier client avec « + Nouveau ».")); return; }
+  if (!rows.length) { ul.append(el("li", "empty", "Aucun client ne correspond à ta recherche.")); return; }
+  for (const c of rows) {
+    const li = el("li"), b = el("button"), l = el("div");
+    b.type = "button";
+    l.append(el("span", "t", c.name), el("span", "s", [c.company_name, c.phone, c.billing_address].filter(Boolean).join(" · ") || "Pas de coordonnées"));
+    b.append(l, el("span", "r muted", "›"));
+    b.onclick = () => openClient(c);
+    li.append(b); ul.append(li);
+  }
+}
+$("cl-search").oninput = renderClients;
+
+const CF = { name: "cf-name", company_name: "cf-company", phone: "cf-phone", email: "cf-email", billing_address: "cf-address", notes: "cf-notes" };
+let afterClientSave = null;
+function openClient(c, then) {
+  curClient = c || null; afterClientSave = then || null;
+  $("cf-title").textContent = c ? c.name : "Nouveau client";
+  for (const [k, id] of Object.entries(CF)) $(id).value = (c && c[k]) || "";
+  $("cf-del").classList.toggle("hide", !c); $("cf-quote").classList.toggle("hide", !c);
+  msg($("cf-msg"), "");
+  goDetail("client");
+  if (!c) $("cf-name").focus();
+}
+$("b-new-client").onclick = () => openClient(null);
+$("b-home-client").onclick = () => openClient(null);
+$("f-client").onsubmit = (e) => {
+  e.preventDefault();
+  const v = {};
+  for (const [k, id] of Object.entries(CF)) v[k] = $(id).value.trim() || null;
+  if (!v.name) return msg($("cf-msg"), "Indique au moins le nom du client.", "err");
+  if (v.email && !validEmail(v.email)) return msg($("cf-msg"), "L'e-mail du client n'est pas valide.", "err");
+  busy($("f-client").querySelector(".btn"), async () => {
+    let r;
+    if (curClient) r = await sb.from("clients").update({ ...v, updated_at: new Date().toISOString() }).eq("id", curClient.id).select().single();
+    else r = await sb.from("clients").insert({ ...v, company_id: company.id }).select().single();
+    if (r.error) return msg($("cf-msg"), fr(r.error), "err");
+    toast(curClient ? "Client modifié" : "Client ajouté");
+    const saved = r.data;
+    if (afterClientSave) { const f = afterClientSave; afterClientSave = null; await fetchClients(); f(saved); return; }
+    go("clients");
+  });
+};
+$("cf-del").onclick = async () => {
+  if (!curClient || !(await ask("Supprimer ce client ?", `${curClient.name} sera retiré de ta liste.`, "Supprimer"))) return;
+  const { error } = await sb.from("clients").delete().eq("id", curClient.id);
+  if (error) {
+    return msg($("cf-msg"), /foreign key|violates/i.test(error.message)
+      ? "Ce client a des devis ou factures : il ne peut pas être supprimé." : fr(error), "err");
+  }
+  toast("Client supprimé"); go("clients");
+};
+$("cf-quote").onclick = () => openQuote(null, curClient && curClient.id);
+
+/* ---------- devis ---------- */
+let quotes = [], qFilter = "all", cur = null;
+const UNITS = ["u", "m²", "ml", "m³", "h", "jour", "forfait", "kg", "lot"];
+const RATES = [20, 10, 5.5, 0];
+const exempt = () => !!company.vat_exempt;
+const defaultRate = () => exempt() ? 0 : 10;
+
+async function loadQuotes() {
+  const ul = $("q-list"); ul.replaceChildren(el("li", "muted", "Chargement…"));
+  const { data, error } = await sb.from("documents")
+    .select("id, document_number, subject, status, total, subtotal, issue_date, client_id, clients(name)")
+    .eq("company_id", company.id).eq("document_type", "quote").order("created_at", { ascending: false });
+  if (error) { ul.replaceChildren(el("li", "msg err", fr(error))); return; }
+  quotes = data || []; renderQuotes();
+}
+function renderQuotes() {
+  const ul = $("q-list"); ul.replaceChildren();
+  const rows = quotes.filter((q) => qFilter === "all" || q.status === qFilter);
+  if (!quotes.length) { ul.append(el("li", "empty", "Aucun devis pour l'instant. Crée ton premier devis avec « + Nouveau ».")); return; }
+  if (!rows.length) { ul.append(el("li", "empty", "Aucun devis dans cette catégorie.")); return; }
+  for (const q of rows) {
+    const li = el("li"), b = el("button"), l = el("div"), r = el("div", "r"), bd = el("span");
+    b.type = "button";
+    l.append(el("span", "t", (q.clients && q.clients.name) || "Sans client"),
+      el("span", "s", `${q.document_number} · ${q.subject}`));
+    badge(bd, q.status);
+    r.append(el("span", "amt", eur(exempt() ? q.subtotal : q.total)), bd);
+    b.append(l, r); b.onclick = () => openQuote(q.id);
+    li.append(b); ul.append(li);
+  }
+}
+$("q-filter").onclick = (e) => {
+  const b = e.target.closest("button[data-f]"); if (!b) return;
+  qFilter = b.dataset.f;
+  $("q-filter").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  renderQuotes();
+};
+
+function fillClientSelect(selected) {
+  const s = $("qe-client"); s.replaceChildren();
+  const o0 = el("option", null, "Choisir un client…"); o0.value = ""; s.append(o0);
+  for (const c of clients) { const o = el("option", null, c.name); o.value = c.id; s.append(o); }
+  const on = el("option", null, "+ Ajouter un nouveau client"); on.value = "__new"; s.append(on);
+  s.value = selected || "";
+}
+$("qe-client").onchange = () => {
+  if ($("qe-client").value !== "__new") return;
+  const keep = cur;
+  openClient(null, (c) => { cur = keep; cur.client_id = c.id; showQuote(); });
+};
+
+async function openQuote(id, clientId) {
+  try { await fetchClients(); } catch (e) { toast(fr(e)); return; }
+  if (!id) {
+    cur = { id: null, status: "draft", client_id: clientId || "", subject: "", notes: "",
+      lines: [{ description: "", quantity: 1, unit: "u", unit_price: 0, tax_rate: defaultRate() }] };
+  } else {
+    const [d, it] = await Promise.all([
+      sb.from("documents").select("*").eq("id", id).single(),
+      sb.from("document_items").select("*").eq("document_id", id).order("created_at")
+    ]);
+    if (d.error || it.error) { toast(fr(d.error || it.error)); return; }
+    cur = { ...d.data, lines: (it.data || []).map((l) => ({ description: l.description, quantity: +l.quantity,
+      unit: l.unit, unit_price: +l.unit_price, tax_rate: +l.tax_rate })) };
+  }
+  showQuote(); goDetail("quote");
+}
+$("b-new-quote").onclick = () => openQuote(null);
+$("b-home-quote").onclick = () => openQuote(null);
+
+function showQuote() {
+  const draft = cur.status === "draft";
+  $("qe-title").textContent = cur.document_number || "Nouveau devis";
+  badge($("qe-status"), cur.id ? cur.status : "");
+  fillClientSelect(cur.client_id);
+  $("qe-subject").value = cur.subject || ""; $("qe-notes").value = cur.notes || "";
+  $("f-quote").classList.toggle("locked", !draft);
+  for (const id of ["qe-client", "qe-subject", "qe-notes"]) $(id).disabled = !draft;
+  $("qe-add").classList.toggle("hide", !draft);
+  $("qe-save").classList.toggle("hide", !draft);
+  $("qe-issue").classList.toggle("hide", !draft || !cur.id);
+  $("qe-del").classList.toggle("hide", !draft || !cur.id);
+  $("qe-pdf").classList.toggle("hide", !cur.id);
+  $("qe-accept").classList.toggle("hide", cur.status !== "sent");
+  $("qe-refuse").classList.toggle("hide", cur.status !== "sent");
+  $("qe-pdf").textContent = draft ? "Aperçu PDF (brouillon)" : "Télécharger le PDF";
+  msg($("qe-msg"), draft && cur.id ? "Brouillon enregistré. Quand il est prêt, valide-le : il ne sera plus modifiable et tu pourras l'envoyer." : "");
+  renderLines();
+}
+
+function renderLines() {
+  const box = $("qe-lines"), draft = cur.status === "draft"; box.replaceChildren();
+  cur.lines.forEach((l, i) => {
+    const d = el("div", "ln");
+    const mk = (lab, input) => { const w = el("div"); const lb = el("label", null, lab); input.id = `l${i}-${lab.length}${i}`; lb.htmlFor = input.id; w.append(lb, input); return w; };
+    const desc = el("textarea"); desc.rows = 2; desc.value = l.description; desc.placeholder = "Ex : Pose de carrelage sol 60x60";
+    const qty = el("input"); qty.inputMode = "decimal"; qty.value = frNum(l.quantity);
+    const unit = el("select"); for (const u of new Set([...UNITS, l.unit])) unit.append(el("option", null, u)); unit.value = l.unit;
+    const pu = el("input"); pu.inputMode = "decimal"; pu.value = frNum(l.unit_price);
+    const g = el("div", "ln-g" + (exempt() ? "" : " tva"));
+    g.append(mk("Quantité", qty), mk("Unité", unit), mk("Prix unit. HT", pu));
+    let rate = null;
+    if (!exempt()) {
+      rate = el("select");
+      for (const r of new Set([...RATES, l.tax_rate])) { const o = el("option", null, frNum(r) + " %"); o.value = r; rate.append(o); }
+      rate.value = l.tax_rate; g.append(mk("TVA", rate));
+    }
+    const foot = el("div", "ln-f"), tot = el("b");
+    const del = el("button", "ln-del", "Supprimer"); del.type = "button";
+    del.onclick = () => { cur.lines.splice(i, 1); if (!cur.lines.length) cur.lines.push({ description: "", quantity: 1, unit: "u", unit_price: 0, tax_rate: defaultRate() }); renderLines(); };
+    if (draft && cur.lines.length > 1) foot.append(del); else foot.append(el("span"));
+    foot.append(tot);
+    const upd = () => {
+      l.description = desc.value; l.quantity = num(qty.value); l.unit = unit.value; l.unit_price = num(pu.value);
+      if (rate) l.tax_rate = +rate.value;
+      tot.textContent = eur(l.quantity * l.unit_price) + " HT"; totals();
+    };
+    for (const x of [desc, qty, unit, pu, rate]) if (x) { x.oninput = upd; x.disabled = !draft; }
+    d.append(mk("Désignation", desc), g, foot); box.append(d); upd();
+  });
+  totals();
+}
+function calc() {
+  let ht = 0, tva = 0;
+  for (const l of cur.lines) {
+    const lt = Math.round(l.quantity * l.unit_price * 100) / 100;
+    ht += lt; tva += Math.round(lt * (exempt() ? 0 : l.tax_rate)) / 100;
+  }
+  return { ht, tva, ttc: ht + tva };
+}
+function totals() {
+  const t = calc();
+  $("qe-ht").textContent = eur(t.ht); $("qe-tva").textContent = eur(t.tva); $("qe-ttc").textContent = eur(t.ttc);
+  $("qe-tva-row").classList.toggle("hide", exempt());
+  $("qe-ttc-l").textContent = exempt() ? "Total à payer" : "Total TTC";
+}
+$("qe-add").onclick = () => {
+  cur.lines.push({ description: "", quantity: 1, unit: "u", unit_price: 0, tax_rate: defaultRate() });
+  renderLines(); const t = $("qe-lines").querySelectorAll("textarea"); t[t.length - 1].focus();
+};
+
+function validQuote() {
+  cur.client_id = $("qe-client").value === "__new" ? "" : $("qe-client").value;
+  cur.subject = $("qe-subject").value.trim(); cur.notes = $("qe-notes").value.trim();
+  if (!cur.subject) return "Indique l'objet des travaux.";
+  const lines = cur.lines.filter((l) => l.description.trim() || l.unit_price);
+  if (!lines.length) return "Ajoute au moins une ligne avec une désignation.";
+  for (const l of lines) {
+    if (!l.description.trim()) return "Chaque ligne doit avoir une désignation.";
+    if (!(l.quantity > 0)) return "La quantité doit être supérieure à 0.";
+    if (l.unit_price < 0) return "Le prix ne peut pas être négatif.";
+  }
+  cur.lines = lines; return null;
+}
+const itemsJson = () => cur.lines.map((l) => ({ description: l.description.trim(), quantity: l.quantity, unit: l.unit,
+  unit_price: l.unit_price, tax_rate: exempt() ? 0 : l.tax_rate }));
+
+async function saveQuote() {
+  const err = validQuote(); if (err) { msg($("qe-msg"), err, "err"); return false; }
+  const client = cur.client_id || null;
+  if (!cur.id) {
+    const r = await sb.rpc("create_document", { p_company: company.id, p_type: "quote", p_client: client, p_subject: cur.subject, p_items: itemsJson() });
+    if (r.error) { msg($("qe-msg"), fr(r.error), "err"); return false; }
+    cur.id = r.data;
+    if (cur.notes) await sb.rpc("update_document", { p_doc: cur.id, p_client: client, p_subject: cur.subject, p_items: itemsJson(), p_notes: cur.notes });
+  } else {
+    const r = await sb.rpc("update_document", { p_doc: cur.id, p_client: client, p_subject: cur.subject, p_items: itemsJson(), p_notes: cur.notes || null });
+    if (r.error) { msg($("qe-msg"), fr(r.error), "err"); return false; }
+  }
+  const d = await sb.from("documents").select("*").eq("id", cur.id).single();
+  if (!d.error) cur = { ...d.data, lines: cur.lines };
+  return true;
+}
+$("f-quote").onsubmit = (e) => {
+  e.preventDefault();
+  busy($("qe-save"), async () => { if (await saveQuote()) { toast("Brouillon enregistré"); showQuote(); } });
+};
+$("qe-issue").onclick = async () => {
+  if (!$("qe-client").value || $("qe-client").value === "__new") return msg($("qe-msg"), "Choisis un client avant de valider le devis.", "err");
+  if (!(await ask("Valider ce devis ?", "Il ne pourra plus être modifié ensuite (c'est la règle pour les documents envoyés). Vérifie bien les montants.", "Valider le devis"))) return;
+  busy($("qe-issue"), async () => {
+    if (!(await saveQuote())) return;
+    const r = await sb.rpc("issue_document", { p_doc: cur.id });
+    if (r.error) return msg($("qe-msg"), fr(r.error), "err");
+    const d = await sb.from("documents").select("*").eq("id", cur.id).single();
+    if (!d.error) cur = { ...d.data, lines: cur.lines };
+    toast("Devis validé"); showQuote();
+    msg($("qe-msg"), "Devis validé. Télécharge le PDF et envoie-le à ton client.", "ok");
+  });
+};
+async function setStatus(s, label) {
+  const { error } = await sb.from("documents").update({ status: s, updated_at: new Date().toISOString() }).eq("id", cur.id);
+  if (error) return msg($("qe-msg"), fr(error), "err");
+  cur.status = s; toast(label); showQuote();
+}
+$("qe-accept").onclick = () => setStatus("accepted", "Devis marqué comme accepté");
+$("qe-refuse").onclick = async () => { if (await ask("Le client a refusé ?", "Le devis sera classé comme refusé.", "Oui, refusé")) setStatus("rejected", "Devis marqué comme refusé"); };
+$("qe-del").onclick = async () => {
+  if (!(await ask("Supprimer ce brouillon ?", "Il sera définitivement effacé.", "Supprimer"))) return;
+  const r = await sb.rpc("delete_draft_quote", { p_doc: cur.id });
+  if (r.error) return msg($("qe-msg"), fr(r.error), "err");
+  toast("Brouillon supprimé"); go("quotes");
+};
+
+/* ---------- PDF ---------- */
+function mentions() {
+  const m = [];
+  m.push(`Devis valable ${company.quote_validity_days || 30} jours à compter de sa date d'émission. Devis gratuit.`);
+  if (exempt()) m.push("TVA non applicable, art. 293 B du CGI.");
+  else if (cur.lines.some((l) => l.tax_rate === 10 || l.tax_rate === 5.5))
+    m.push("Taux réduit de TVA applicable aux travaux dans un logement achevé depuis plus de deux ans, sous réserve des conditions prévues par la loi.");
+  if (company.insurance) m.push("Assurance décennale : " + company.insurance + ".");
+  if (cur.notes) m.push(cur.notes);
+  return m;
+}
+$("qe-pdf").onclick = () => {
+  if (!window.jspdf) return msg($("qe-msg"), "Le module PDF n'a pas pu se charger. Vérifie ta connexion.", "err");
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: "mm", format: "a4" });
+  const B = [29, 78, 216], t = calc(), draft = cur.status === "draft";
+  const c = clients.find((x) => x.id === cur.client_id);
+  const clean = (s) => String(s || "").replace(/[  ]/g, " ");
+  const E = (n) => clean(eur(n));
+  let y = 18;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.text(clean(company.name), 15, y);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+  const co = [company.address, company.city, company.phone, company.email,
+    company.siret && "SIRET " + company.siret, !exempt() && company.vat_number && "TVA " + company.vat_number].filter(Boolean);
+  co.forEach((s, i) => doc.text(clean(s), 15, y + 6 + i * 4.5));
+  doc.setFontSize(16); doc.setTextColor(...B); doc.setFont("helvetica", "bold");
+  doc.text(draft ? "DEVIS (brouillon)" : "DEVIS " + cur.document_number, 195, y, { align: "right" });
+  doc.setTextColor(0); doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+  doc.text("Date : " + dateFr(cur.issue_date || new Date().toISOString().slice(0, 10)), 195, y + 6, { align: "right" });
+  if (cur.due_date) doc.text("Valable jusqu'au : " + dateFr(cur.due_date), 195, y + 10.5, { align: "right" });
+  y = Math.max(52, y + 10 + co.length * 4.5);
+  doc.setFillColor(232, 240, 255); doc.rect(110, y - 5, 85, 24, "F");
+  doc.setFont("helvetica", "bold"); doc.text("Client", 113, y); doc.setFont("helvetica", "normal");
+  doc.text(doc.splitTextToSize(clean(c ? [c.name, c.company_name, c.billing_address].filter(Boolean).join("\n") : "Client non renseigné"), 78), 113, y + 5);
+  y += 30; doc.setFont("helvetica", "bold"); doc.setFontSize(11);
+  doc.text(doc.splitTextToSize("Objet : " + clean(cur.subject), 180), 15, y);
+  y += 10; doc.setFillColor(...B); doc.rect(15, y - 5, 180, 8, "F"); doc.setTextColor(255); doc.setFontSize(9);
+  doc.text("Désignation", 17, y); doc.text("Qté", 118, y, { align: "right" }); doc.text("Unité", 121, y);
+  doc.text("P.U. HT", 152, y, { align: "right" });
+  if (!exempt()) doc.text("TVA", 164, y, { align: "right" });
+  doc.text("Total HT", 193, y, { align: "right" });
+  doc.setTextColor(0); doc.setFont("helvetica", "normal"); y += 8;
+  for (const l of cur.lines) {
+    const w = doc.splitTextToSize(clean(l.description), 92);
+    if (y + w.length * 4.5 > 270) { doc.addPage(); y = 20; }
+    doc.text(w, 17, y); doc.text(frNum(l.quantity), 118, y, { align: "right" }); doc.text(clean(l.unit), 121, y);
+    doc.text(E(l.unit_price), 152, y, { align: "right" });
+    if (!exempt()) doc.text(frNum(l.tax_rate) + "%", 164, y, { align: "right" });
+    doc.text(E(l.quantity * l.unit_price), 193, y, { align: "right" });
+    y += w.length * 4.5 + 2; doc.setDrawColor(226, 232, 240); doc.line(15, y - 2, 195, y - 2); y += 2;
+  }
+  if (y > 235) { doc.addPage(); y = 20; }
+  y += 4; doc.setFontSize(10);
+  const row = (a, b, bold) => { doc.setFont("helvetica", bold ? "bold" : "normal"); doc.text(a, 135, y); doc.text(b, 193, y, { align: "right" }); y += 6; };
+  row("Total HT", E(t.ht));
+  if (!exempt()) row("TVA", E(t.tva));
+  doc.setTextColor(...B); row(exempt() ? "Total à payer" : "Total TTC", E(t.ttc), true); doc.setTextColor(0);
+  y += 6; doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+  const m = doc.splitTextToSize(clean(mentions().join("\n")), 180);
+  if (y + m.length * 4 + 30 > 285) { doc.addPage(); y = 20; }
+  doc.text(m, 15, y); y += m.length * 4 + 8;
+  doc.setFontSize(9); doc.text("Bon pour accord - date et signature du client :", 15, y);
+  doc.setDrawColor(150); doc.rect(15, y + 3, 80, 25);
+  if (draft) { doc.setTextColor(200); doc.setFontSize(50); doc.text("BROUILLON", 105, 160, { align: "center", angle: 30 }); doc.setTextColor(0); }
+  doc.save((draft ? "Devis brouillon" : "Devis " + cur.document_number) + ".pdf");
 };
 
 /* Démarrage : onAuthStateChange envoie INITIAL_SESSION au chargement. */
