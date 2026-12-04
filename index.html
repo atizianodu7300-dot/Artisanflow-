@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1D4ED8">
+<title>ArtisanFlow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="boot" class="boot"><div class="logo-mark">AF</div></div>
+
+<!-- ============ CONNEXION / INSCRIPTION ============ -->
+<section id="v-auth" class="auth hide">
+  <header class="auth-top">
+    <div class="brand"><span class="logo-mark sm">AF</span>ArtisanFlow</div>
+    <h1>Tes devis et factures, réglés depuis ton téléphone</h1>
+    <p>14 jours d'essai gratuit, sans carte bancaire.</p>
+  </header>
+  <div class="card auth-card">
+    <div class="seg" role="tablist">
+      <button type="button" role="tab" id="t-login" aria-selected="true">Se connecter</button>
+      <button type="button" role="tab" id="t-signup" aria-selected="false">Créer un compte</button>
+    </div>
+
+    <form id="f-login" novalidate>
+      <label for="li-email">E-mail</label>
+      <input id="li-email" type="email" autocomplete="email" inputmode="email" required>
+      <label for="li-pass">Mot de passe</label>
+      <input id="li-pass" type="password" autocomplete="current-password" required>
+      <button class="btn" type="submit">Se connecter</button>
+      <button class="link" type="button" id="b-forgot">Mot de passe oublié ?</button>
+    </form>
+
+    <form id="f-signup" class="hide" novalidate>
+      <label for="su-company">Nom de ton entreprise</label>
+      <input id="su-company" autocomplete="organization" placeholder="Dupont Rénovation" required>
+      <label for="su-email">E-mail</label>
+      <input id="su-email" type="email" autocomplete="email" inputmode="email" required>
+      <label for="su-pass">Mot de passe (8 caractères minimum)</label>
+      <input id="su-pass" type="password" autocomplete="new-password" minlength="8" required>
+      <label class="check"><input id="su-cgu" type="checkbox" required> J'accepte les conditions d'utilisation</label>
+      <button class="btn" type="submit">Créer mon compte gratuit</button>
+    </form>
+
+    <form id="f-forgot" class="hide" novalidate>
+      <h2>Mot de passe oublié</h2>
+      <p class="muted">Indique ton e-mail : tu recevras un lien pour choisir un nouveau mot de passe.</p>
+      <label for="fg-email">E-mail</label>
+      <input id="fg-email" type="email" autocomplete="email" inputmode="email" required>
+      <button class="btn" type="submit">Recevoir le lien</button>
+      <button class="link" type="button" id="b-back">Retour à la connexion</button>
+    </form>
+
+    <form id="f-newpass" class="hide" novalidate>
+      <h2>Nouveau mot de passe</h2>
+      <label for="np-pass">Nouveau mot de passe (8 caractères minimum)</label>
+      <input id="np-pass" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="btn" type="submit">Enregistrer</button>
+    </form>
+
+    <div id="auth-msg" class="msg" role="status"></div>
+  </div>
+</section>
+
+<!-- ============ APPLICATION ============ -->
+<div id="v-app" class="hide">
+  <header class="bar">
+    <div class="brand"><span class="logo-mark sm">AF</span><span id="bar-name">ArtisanFlow</span></div>
+    <button class="icon-btn" type="button" id="b-logout" aria-label="Se déconnecter">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>
+    </button>
+  </header>
+
+  <main class="wrap">
+    <!-- Accueil -->
+    <section id="p-home" class="page">
+      <h1 class="hello" id="hello">Bonjour</h1>
+      <div id="trial" class="trial hide"></div>
+      <div id="setup" class="setup hide">
+        <b>Complète ta fiche entreprise</b>
+        <p>Ton SIRET, ton adresse et ton assurance apparaîtront sur tes devis et factures.</p>
+        <button class="btn sm" type="button" data-go="company">Compléter maintenant</button>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span>Devis en attente</span><b id="k-quotes">–</b></div>
+        <div class="kpi"><span>Factures impayées</span><b id="k-unpaid">–</b></div>
+        <div class="kpi"><span>Clients</span><b id="k-clients">–</b></div>
+        <div class="kpi"><span>Chantiers en cours</span><b id="k-projects">–</b></div>
+      </div>
+      <h2 class="sub">Bientôt dans ton espace</h2>
+      <ul class="soon">
+        <li><b>Devis avec l'IA</b><span>Décris le chantier, l'IA chiffre les lignes</span></li>
+        <li><b>Factures</b><span>Transforme un devis accepté en facture en un geste</span></li>
+        <li><b>Clients et chantiers</b><span>Tout ton carnet au même endroit</span></li>
+      </ul>
+    </section>
+
+    <!-- Entreprise -->
+    <section id="p-company" class="page hide">
+      <h1>Mon entreprise</h1>
+      <p class="muted">Ces informations apparaissent sur chaque devis et facture.</p>
+      <form id="f-company" class="card" novalidate>
+        <label for="co-name">Nom de l'entreprise *</label><input id="co-name" required>
+        <label for="co-trade">Métier</label><select id="co-trade"></select>
+        <div class="row2">
+          <div><label for="co-siret">SIRET</label><input id="co-siret" inputmode="numeric" maxlength="17" placeholder="14 chiffres"></div>
+          <div><label for="co-phone">Téléphone</label><input id="co-phone" type="tel" inputmode="tel"></div>
+        </div>
+        <label for="co-email">E-mail professionnel</label><input id="co-email" type="email" inputmode="email">
+        <label for="co-address">Adresse</label><input id="co-address" autocomplete="street-address">
+        <label for="co-city">Code postal et ville</label><input id="co-city" placeholder="69003 Lyon">
+        <label for="co-ins">Assurance décennale (assureur et n° de contrat)</label><input id="co-ins">
+        <label class="check"><input id="co-vatex" type="checkbox"> Auto-entrepreneur sans TVA (art. 293 B du CGI)</label>
+        <div id="vat-wrap"><label for="co-vat">N° de TVA intracommunautaire</label><input id="co-vat" placeholder="FR..."></div>
+        <label for="co-iban">IBAN (pour être payé par virement)</label><input id="co-iban" autocomplete="off">
+        <div class="row2">
+          <div><label for="co-valid">Validité des devis (jours)</label><input id="co-valid" type="number" inputmode="numeric" min="1" max="365"></div>
+          <div><label for="co-terms">Délai de paiement (jours)</label><input id="co-terms" type="number" inputmode="numeric" min="0" max="60"></div>
+        </div>
+        <button class="btn" type="submit">Enregistrer</button>
+        <div id="co-msg" class="msg" role="status"></div>
+      </form>
+    </section>
+
+    <!-- Compte -->
+    <section id="p-account" class="page hide">
+      <h1>Mon compte</h1>
+      <div class="card">
+        <p class="muted">Connecté avec</p>
+        <p><b id="acc-email"></b></p>
+        <p class="muted" id="acc-plan"></p>
+        <button class="btn ghost" type="button" id="b-logout2">Se déconnecter</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Navigation">
+    <button type="button" data-go="home" aria-current="page">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+    <button type="button" data-go="company">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V7l8-4 8 4v14M9 21v-5h6v5M9 10h.01M15 10h.01"/></svg>Entreprise</button>
+    <button type="button" data-go="account">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Compte</button>
+  </nav>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
