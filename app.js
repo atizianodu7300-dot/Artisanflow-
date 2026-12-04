@@ -654,6 +654,7 @@ $("qe-pdf").onclick = () => {
   const c = clients.find((x) => x.id === cur.client_id);
   const clean = (s) => String(s || "").replace(/[  ]/g, " ");
   const E = (n) => clean(eur(n));
+  if (draft) { doc.setTextColor(232); doc.setFont("helvetica", "bold"); doc.setFontSize(60); doc.text("BROUILLON", 105, 200, { align: "center", angle: 30 }); doc.setTextColor(0); }
   let y = 18;
   doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.text(clean(company.name), 15, y);
   doc.setFont("helvetica", "normal"); doc.setFontSize(9);
@@ -698,7 +699,6 @@ $("qe-pdf").onclick = () => {
   doc.text(m, 15, y); y += m.length * 4 + 8;
   if (!inv) { doc.setFontSize(9); doc.text("Bon pour accord - date et signature du client :", 15, y); doc.setDrawColor(150); doc.rect(15, y + 3, 80, 25); }
   if (inv && cur.status === "paid") { doc.setTextColor(21, 128, 61); doc.setFontSize(40); doc.text("PAYÉE", 105, 150, { align: "center", angle: 20 }); doc.setTextColor(0); }
-  if (draft) { doc.setTextColor(200); doc.setFontSize(50); doc.text("BROUILLON", 105, 160, { align: "center", angle: 30 }); doc.setTextColor(0); }
   doc.save((draft ? TITLE.charAt(0) + TITLE.slice(1).toLowerCase() + " brouillon" : (inv ? "Facture " : "Devis ") + cur.document_number) + ".pdf");
 };
 
